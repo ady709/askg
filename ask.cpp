@@ -1,0 +1,130 @@
+// Tohle cele napsal gemini-3.5-flash-lite !!!
+#include <cstdlib>
+#include <curl/curl.h>
+#include <fstream>
+#include <iostream>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+using json = nlohmann::json;
+
+// Callback funkce pro libcurl, která sbírá příchozí data do std::string
+size_t WriteCallback(void *contents, size_t size, size_t nmemb,
+                     std::string *userp) {
+  size_t totalSize = size * nmemb;
+  userp->append((char *)contents, totalSize);
+  return totalSize;
+}
+
+// Funkce pro zalogování dotazu a odpovědi do souboru
+void logToFile(const std::string &query, const std::string &response) {
+  // Soubor se vytvoří v aktuálním adresáři (nebo můžeš dát absolutní cestu)
+  std::ofstream logFile("gemini_cli.log", std::ios::app);
+  if (logFile.is_open()) {
+    logFile << "[DOTAZ]: " << query << "\n";
+    logFile << "[ODPOVĚĎ]: " << response << "\n";
+    logFile << "----------------------------------------\n";
+  }
+}
+
+int main(int argc, char *argv[]) {
+  // Kontrola, zda uživatel zadal nějaký dotaz
+  if (argc < 2) {
+    std::cerr << "Použití: gemini <tvůj dotaz na model>\n";
+    return 1;
+  }
+
+  // 1. Spojení argumentů příkazové řádky oddělených mezerou do jednoho stringu
+  std::string query = "";
+  for (int i = 1; i < argc; ++i) {
+    query += argv[i];
+    if (i < argc - 1)
+      query += " ";
+  }
+
+  // 2. Načtení API klíče z proměnné prostředí
+  const char *envKey = std::getenv("GEMINI_API_KEY");
+  if (!envKey) {
+    std::cerr << "Chyba: Proměnná prostředí GEMINI_API_KEY není nastavena.\n";
+    std::cerr << "Nastav ji příkazem: export GEMINI_API_KEY='tvůj_klíč'\n";
+    return 1;
+  }
+  std::string apiKey(envKey);
+
+  // 3. Sestavení JSON payloadu pomocí nlohmann/json (včetně system instruction
+  // pro stručnost)
+  json payload = {
+      {"system_instruction",
+       {{"parts",
+         {{{"text", "Jsi stručný terminálový asistent. Odpovídej maximálně "
+                    "stručně, věcně, bez zbytečné omáčky a bez nadbytečného "
+                    "formátování, pokud to není nutné."}}}}}},
+      {"contents", {{{"parts", {{{"text", query}}}}}}}};
+  std::string payloadStr = payload.dump();
+
+  // 4. Inicializace a konfigurace libcurl
+  CURL *curl = curl_easy_init();
+  std::string responseString = "";
+
+  if (!curl) {
+    std::cerr << "Chyba: Nelze inicializovat cURL.\n";
+    return 1;
+  }
+
+  // Použijeme rychlý model gemini-2.5-flash (nebo aktuální flash variantu)
+  std::string url = "https://generativelanguage.googleapis.com/v1beta/models/"
+                    "gemini-3.5-flash-lite:generateContent?key=" +
+                    apiKey;
+
+  struct curl_slist *headers = nullptr;
+  headers = curl_slist_append(headers, "Content-Type: application/json");
+
+  curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+  curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payloadStr.c_str());
+  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+  curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
+  curl_easy_setopt(curl, CURLOPT_WRITEDATA, &responseString);
+
+  // Provedení HTTPS požadavku
+  CURLcode res = curl_easy_perform(curl);
+
+  if (res != CURLE_OK) {
+    std::cerr << "Chyba sítě (cURL): " << curl_easy_strerror(res) << "\n";
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+    return 1;
+  }
+
+  // Úklid cURL struktur
+  curl_slist_free_all(headers);
+  curl_easy_cleanup(curl);
+
+  // 5. Parsování odpovědi přes nlohmann/json
+  std::string answer = "Chyba: Nepodařilo se zpracovat odpověď od API.";
+  try {
+    json respJson = json::parse(responseString);
+
+    // Bezpečné vytažení textu z vnořené struktury Gemini API
+    if (respJson.contains("candidates") && !respJson["candidates"].empty()) {
+      auto &candidate = respJson["candidates"][0];
+      if (candidate.contains("content") &&
+          candidate["content"].contains("parts") &&
+          !candidate["content"]["parts"].empty()) {
+        answer = candidate["content"]["parts"][0]["text"];
+      }
+    } else if (respJson.contains("error")) {
+      answer = "API Error: " + respJson["error"]["message"].get<std::string>();
+    }
+  } catch (const json::parse_error &e) {
+    answer = "Chyba parsování JSONu: " + std::string(e.what());
+  }
+
+  // 6. Výsledek ven do terminálu
+  std::cout << answer << "\n";
+
+  // 7. Zápis do logu
+  logToFile(query, answer);
+
+  return 0;
+}
