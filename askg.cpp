@@ -27,8 +27,8 @@ void logToFile(const std::string &query, const std::string &response) {
 
   std::ofstream logFile(logPath, std::ios::app);
   if (logFile.is_open()) {
-    logFile << "[DOTAZ]: " << query << "\n";
-    logFile << "[ODPOVĚĎ]: " << response << "\n";
+    logFile << "[Question]: " << query << "\n";
+    logFile << "[Answer]: " << response << "\n";
     logFile << "----------------------------------------\n";
   }
 }
@@ -36,7 +36,7 @@ void logToFile(const std::string &query, const std::string &response) {
 int main(int argc, char *argv[]) {
   // Kontrola, zda uživatel zadal nějaký dotaz
   if (argc < 2) {
-    std::cerr << "Použití: gemini <tvůj dotaz na model>\n";
+    std::cerr << "Usage: askg <your question>\n";
     return 1;
   }
 
@@ -51,8 +51,8 @@ int main(int argc, char *argv[]) {
   // 2. Načtení API klíče z proměnné prostředí
   const char *envKey = std::getenv("GEMINI_API_KEY");
   if (!envKey) {
-    std::cerr << "Chyba: Proměnná prostředí GEMINI_API_KEY není nastavena.\n";
-    std::cerr << "Nastav ji příkazem: export GEMINI_API_KEY='tvůj_klíč'\n";
+    std::cerr << "Error: Environment variable GEMINI_API_KEY not set.\n";
+    std::cerr << "Set it with: export GEMINI_API_KEY=your_google_api_key\n";
     return 1;
   }
   std::string apiKey(envKey);
@@ -62,9 +62,12 @@ int main(int argc, char *argv[]) {
   json payload = {
       {"system_instruction",
        {{"parts",
-         {{{"text", "Jsi stručný terminálový asistent. Odpovídej maximálně "
-                    "stručně, věcně, bez zbytečné omáčky a bez nadbytečného "
-                    "formátování, pokud to není nutné."}}}}}},
+         {{{"text",
+            "You are a concise terminal assistant. Provide extremely brief, "
+            "factual, and direct answers without conversational filler, "
+            "pleasantries, or unnecessary introductory/concluding text. "
+            "Minimize markdown formatting unless strictly required for code "
+            "blocks or core clarity."}}}}}},
       {"contents", {{{"parts", {{{"text", query}}}}}}}};
   std::string payloadStr = payload.dump();
 
@@ -73,7 +76,7 @@ int main(int argc, char *argv[]) {
   std::string responseString = "";
 
   if (!curl) {
-    std::cerr << "Chyba: Nelze inicializovat cURL.\n";
+    std::cerr << "Error: Cannot initialize curl.\n";
     return 1;
   }
 
@@ -97,7 +100,7 @@ int main(int argc, char *argv[]) {
   CURLcode res = curl_easy_perform(curl);
 
   if (res != CURLE_OK) {
-    std::cerr << "Chyba sítě (cURL): " << curl_easy_strerror(res) << "\n";
+    std::cerr << "Network error (curl): " << curl_easy_strerror(res) << "\n";
     curl_slist_free_all(headers);
     curl_easy_cleanup(curl);
     return 1;
@@ -108,7 +111,7 @@ int main(int argc, char *argv[]) {
   curl_easy_cleanup(curl);
 
   // 5. Parsování odpovědi přes nlohmann/json
-  std::string answer = "Chyba: Nepodařilo se zpracovat odpověď od API.";
+  std::string answer = "Error: Cannot process API response.";
   try {
     json respJson = json::parse(responseString);
 
@@ -124,7 +127,7 @@ int main(int argc, char *argv[]) {
       answer = "API Error: " + respJson["error"]["message"].get<std::string>();
     }
   } catch (const json::parse_error &e) {
-    answer = "Chyba parsování JSONu: " + std::string(e.what());
+    answer = "Error parsing json: " + std::string(e.what());
   }
 
   // 6. Výsledek ven do terminálu
