@@ -19,8 +19,13 @@ size_t WriteCallback(void *contents, size_t size, size_t nmemb,
 
 // Funkce pro zalogování dotazu a odpovědi do souboru
 void logToFile(const std::string &query, const std::string &response) {
-  // Soubor se vytvoří v aktuálním adresáři (nebo můžeš dát absolutní cestu)
-  std::ofstream logFile("gemini_cli.log", std::ios::app);
+  std::string logPath = "gemini_cli.log"; // fallback
+  const char *homeDir = std::getenv("HOME");
+  if (homeDir) {
+    logPath = std::string(homeDir) + "/askg.log";
+  }
+
+  std::ofstream logFile(logPath, std::ios::app);
   if (logFile.is_open()) {
     logFile << "[DOTAZ]: " << query << "\n";
     logFile << "[ODPOVĚĎ]: " << response << "\n";
@@ -72,10 +77,12 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  // Použijeme rychlý model gemini-2.5-flash (nebo aktuální flash variantu)
-  std::string url = "https://generativelanguage.googleapis.com/v1beta/models/"
-                    "gemini-3.5-flash-lite:generateContent?key=" +
-                    apiKey;
+  // Načtení modelu z proměnné prostředí (s fallbackem)
+  const char *envModel = std::getenv("GEMINI_MODEL");
+  std::string modelName = envModel ? envModel : "gemini-3.5-flash-lite";
+
+  std::string url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+                    modelName + ":generateContent?key=" + apiKey;
 
   struct curl_slist *headers = nullptr;
   headers = curl_slist_append(headers, "Content-Type: application/json");
