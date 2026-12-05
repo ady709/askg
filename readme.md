@@ -1,6 +1,6 @@
 # Gemini CLI Assistant ⚡
 
-A lightning-fast, minimalist command-line utility written in **C++** to query Google's Gemini models directly from your terminal with zero startup overhead.
+A lightning-fast, minimalist command-line utility written in **C++** to query Google's Gemini models directly from your terminal with zero startup overhead.  
 Remark:
 This program was completely written by gemini-3.5-flash-lite, including this readme and makefile. English translations and this remark are the only manual changes made by me. Gemini has done really a good work here!
 
@@ -8,7 +8,7 @@ This program was completely written by gemini-3.5-flash-lite, including this rea
 
 - **Zero-Overhead Performance:** Built in native C++ using `libcurl`. Starts instantly without the interpreter startup lag of Python or Node.js.
 - **Concise by Default:** Instructed via system prompts to deliver brief, factual answers suited for terminal workflows.
-- **Automatic Local Logging:** Seamlessly logs every query and response to your home directory (`~/.gemini_cli.log`).
+- **Automatic Local Logging:** Seamlessly logs every query and response to your home directory (`~/askg.log`).
 - **Environment-Driven Configuration:** Easily configure your API key and model choice via environment variables.
 
 ---
@@ -29,7 +29,7 @@ sudo apt install build-essential libcurl4-openssl-dev nlohmann-json3-dev
 Clone the repository and install the utility system-wide using the provided Makefile:
 
 ```bash
-git clone https://github.com/your-username/gemini-cli.git
+git clone https://github.com/ady709/askg.git
 cd gemini-cli
 make
 sudo make install
@@ -43,7 +43,7 @@ Add your Google Gemini API key and preferred model to your shell configuration f
 
 ```bash
 export GEMINI_API_KEY="your_actual_api_key_here"
-export GEMINI_MODEL="gemini-2.5-flash"  # Optional: defaults to gemini-2.5-flash if unset
+export GEMINI_MODEL="gemini-3.5-flash-lite"  # Optional: defaults to gemini-3.5-flash-lite if unset
 ```
 
 Reload your shell configuration:
@@ -68,7 +68,7 @@ gemini explain quicksort algorithm briefly
 
 All interactions are automatically appended to:
 ```text
-~/.gemini_cli.log
+~/askg.log
 ```
 
 ---
