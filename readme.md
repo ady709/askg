@@ -30,7 +30,7 @@ Clone the repository and install the utility system-wide using the provided Make
 
 ```bash
 git clone https://github.com/ady709/askg.git
-cd gemini-cli
+cd askg
 make
 sudo make install
 ```
